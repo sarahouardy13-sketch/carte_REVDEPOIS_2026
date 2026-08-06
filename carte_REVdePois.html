@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REVdePois 2026 — Réseau d'essai</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f3ee; color: #2c2c2a; height: 100vh; display: flex; flex-direction: column; }
+
+header {
+  background: #fff; border-bottom: 1px solid #e0ded6;
+  padding: 12px 20px; display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.logo { background: #2E7D32; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 5px; }
+header h1 { font-size: 14px; font-weight: 500; }
+header span { font-size: 11px; color: #888; margin-left: auto; }
+
+.layout { display: flex; flex: 1; overflow: hidden; }
+#map { flex: 1; }
+
+.panel {
+  width: 340px; background: #fff;
+  border-left: 1px solid #e0ded6;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.panel-header {
+  padding: 12px 16px 8px; border-bottom: 1px solid #f0ede6;
+  background: #fafaf8; flex-shrink: 0;
+}
+.panel-header h2 { font-size: 13px; font-weight: 500; color: #444; }
+.panel-header p { font-size: 11px; color: #888; margin-top: 2px; }
+
+#site-list { flex: 1; overflow-y: auto; }
+#site-detail { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+#site-detail.visible { display: flex; }
+
+.back-btn {
+  padding: 9px 16px; font-size: 12px; color: #2E7D32;
+  cursor: pointer; border: none; background: none;
+  border-bottom: 1px solid #f0ede6; text-align: left;
+  width: 100%; flex-shrink: 0;
+}
+.back-btn:hover { background: #f5f3ee; }
+
+.detail-body { padding: 16px; flex: 1; overflow-y: auto; }
+.detail-body h2 { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+.detail-body .loc { font-size: 11px; color: #888; margin-bottom: 10px; }
+
+.pill {
+  display: inline-block; font-size: 10px; font-weight: 600;
+  padding: 2px 8px; border-radius: 20px; margin-bottom: 10px;
+}
+.pill-station { background: #E0E7FF; color: #3730A3; }
+.pill-exploitable { background: #DCFCE7; color: #14532D; }
+.pill-partiel { background: #FEF9EC; color: #7C4F00; }
+.pill-perdu { background: #FEE2E2; color: #991B1B; }
+
+.section-label {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: #888; margin: 10px 0 4px;
+}
+.info-row { display: flex; gap: 8px; margin-bottom: 4px; font-size: 12px; line-height: 1.4; }
+.info-row .lbl { color: #888; flex-shrink: 0; width: 110px; }
+.info-row .val { color: #2c2c2a; }
+
+.var-list { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.var-tag { font-size: 10px; padding: 2px 7px; border-radius: 20px; border: 1px solid #e0ded6; color: #444; }
+
+.result-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+.result-table th { background: #2E7D32; color: #fff; padding: 4px 6px; text-align: left; font-weight: 500; }
+.result-table td { padding: 4px 6px; border-bottom: 1px solid #f0ede6; }
+.result-table tr:nth-child(even) td { background: #f8f7f4; }
+
+.note-box {
+  background: #FEF9EC; border: 1px solid #FCD34D;
+  border-radius: 5px; padding: 7px 10px;
+  font-size: 11px; color: #7C4F00; margin-top: 8px; line-height: 1.5;
+}
+.note-box.red { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+.note-box.green { background: #F0FDF4; border-color: #86EFAC; color: #166534; }
+
+.site-group-label {
+  padding: 7px 16px 3px; font-size: 10px; font-weight: 600;
+  color: #888; text-transform: uppercase; letter-spacing: 0.06em;
+  background: #fafaf8; border-bottom: 1px solid #f0ede6;
+}
+.site-card {
+  padding: 10px 16px; border-bottom: 1px solid #f0ede6;
+  cursor: pointer; display: flex; align-items: flex-start; gap: 10px;
+}
+.site-card:hover { background: #f5f3ee; }
+.site-card.active { background: #DCFCE7; }
+.site-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+.site-card h3 { font-size: 12px; font-weight: 500; margin-bottom: 1px; }
+.site-card p { font-size: 11px; color: #888; }
+.site-card .badge { font-size: 10px; color: #fff; padding: 1px 6px; border-radius: 10px; margin-top: 2px; display: inline-block; }
+
+.legend {
+  padding: 8px 16px; border-top: 1px solid #e0ded6;
+  background: #fafaf8; flex-shrink: 0;
+}
+.legend p { font-size: 10px; font-weight: 600; color: #444; margin-bottom: 4px; }
+.leg-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #555; margin-bottom: 2px; }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+.leg-sq { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">REVdePois 2026</span>
+  <h1>Réseau d'évaluation variétale du pois protéagineux en Agriculture Biologique — Bretagne</h1>
+  <span>Cliquer sur un site pour le détail</span>
+</header>
+
+<div class="layout">
+  <div id="map"></div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Sites du réseau REVdePois 2026</h2>
+      <p>3 stations expérimentales · 6 fermes agriculteurs</p>
+    </div>
+
+    <div id="site-list"></div>
+
+    <div id="site-detail">
+      <button class="back-btn" id="back-btn">← Retour à la liste</button>
+      <div class="detail-body" id="detail-body"></div>
+    </div>
+
+    <div class="legend">
+      <p>Légende</p>
+      <div class="leg-row"><div class="leg-sq" style="background:#3730A3"></div> Station expérimentale</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#2E7D32"></div> Ferme — implication forte (agriculteur et/ou conseiller)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#D97706"></div> Ferme - peu de suivi (Eureden)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#DC2626"></div> Ferme — essai non récolté</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const sites = [
+
+  // ===== STATIONS =====
+  {
+    id: "lerheu", type: "station", lat: 48.1011, lng: -1.7954,
+    nom: "Le Rheu", dep: "INRAE — Ille-et-Vilaine (35)",
+    color: "#3730A3", shape: "square",
+    badge: null,
+    html: `
+      <span class="pill pill-station">Station expérimentale — INRAE</span>
+      <div class="section-label">Informations générales</div>
+      <div class="info-row"><span class="lbl">Gestionnaire</span><span class="val">INRAE, suivi par Nathalie Moutier et techniciens INRAE</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Précoce</span></div>
+      <div class="info-row"><span class="lbl">Modalités</span><span class="val">Culture pure + Association pois-orge</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">90 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">75 gr/m²</span></div>
+      <div class="section-label">Variétés testées</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Nos Karma</span>
+        <span class="var-tag">Batist</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Pulsion</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Astéroïde</span>
+      </div>
+      <div class="note-box">Données à compléter</div>`
+  },
+
+  {
+    id: "kerguehennec", type: "station", lat: 47.8860, lng: -2.7350,
+    nom: "Kerguéhennec", dep: "Chambre d'Agriculture — Morbihan (56)",
+    color: "#3730A3", shape: "square",
+    badge: null,
+    html: `
+      <span class="pill pill-station">Station expérimentale — Chambre d'Agriculture de Bretagne</span>
+      <div class="section-label">Informations générales</div>
+      <div class="info-row"><span class="lbl">Gestionnaire</span><span class="val">Chambre d'Agriculture Bretagne, suivi Sarah (stagiaire), Aurélien, Caroline</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Précoce</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">5 mars 2026</span></div>
+      <div class="info-row"><span class="lbl">Date de récolte</span><span class="val">6 juillet 2026</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Maïs (partie) / Blé (partie)</span></div>
+      <div class="info-row"><span class="lbl">Conditions semis</span><span class="val">Humides, hersage pré-levée et stade 2-3 feuilles</span></div>
+      <div class="info-row"><span class="lbl">Modalités</span><span class="val">Culture pure + Association pois-orge</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">90 gr/m² (50 gr/m² pour Astéroïde)</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">75 gr/m² (150 gr/m² pour Astéroïde)</span></div>
+      <div class="info-row"><span class="lbl">Sol</span><span class="val">15% argile, 60% limon, 23% sable, MO 3%, pH 6,6, RFU 28mm/25cm</span></div>
+      <div class="info-row"><span class="lbl">Rotation</span><span class="val">Maïs-blé depuis 2018, lisier épandu</span></div>
+      <div class="info-row"><span class="lbl">Maladies</span><span class="val">Aucune déclarée</span></div>
+      <div class="info-row"><span class="lbl">Récolte</span><span class="val">Sans problème, peu d'égrenage</span></div>
+      <div class="section-label">Variétés testées</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Nos Karma</span>
+        <span class="var-tag">Batist</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Pulsion</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Astéroïde</span>
+      </div>
+      <div class="section-label">Résultats clés</div>
+      <div class="info-row"><span class="lbl">Rdt moyen pur</span><span class="val">40 q/ha</span></div>
+      <div class="info-row"><span class="lbl">Rdt moyen asso</span><span class="val">24,3 q/ha (pois seul)</span></div>
+      <div class="info-row"><span class="lbl">Pouvoir couvrant</span><span class="val">Iconic, la plus vigoureuse et couvrante tout au long du cycle</span></div>
+      <div class="info-row"><span class="lbl">Meilleur rdt total</span><span class="val">Lunaris + orge (dépasse Iconic en pur)</span></div>
+      <div class="info-row"><span class="lbl">Meilleur rdt pur</span><span class="val">Iconic et Cortex</span></div>
+      <div class="info-row"><span class="lbl">Moins performant</span><span class="val">Astéroïde, rendement total le plus faible</span></div>
+      <div class="note-box green">✓ Essai bien suivi — données exploitables</div>`
+  },
+
+  {
+    id: "trevarez", type: "station", lat: 48.1565, lng: -3.8076,
+    nom: "Trévarez", dep: "Chambre d'Agriculture — Finistère (29)",
+    color: "#3730A3", shape: "square",
+    badge: null,
+    html: `
+      <span class="pill pill-station">Station expérimentale — Chambre d'Agriculture de Bretagne</span>
+      <div class="section-label">Informations générales</div>
+      <div class="info-row"><span class="lbl">Gestionnaire</span><span class="val">Chambre d'Agriculture Bretagne, suivi Sarah, Aurélien, Paul, Caroline</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Très tardive</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">4 avril 2026</span></div>
+      <div class="info-row"><span class="lbl">Date de récolte</span><span class="val">28 juillet 2026 (par prestataire)</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Maïs et blé</span></div>
+      <div class="info-row"><span class="lbl">Conditions semis</span><span class="val">Humides</span></div>
+      <div class="info-row"><span class="lbl">Modalités</span><span class="val">Culture pure + Association pois-triticale</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">80 gr/m² (50 gr/m² pour Astéroïde)</span></div>
+      <div class="info-row"><span class="lbl">Densité triticale</span><span class="val">75 gr/m² (150 gr/m² pour Astéroïde)</span></div>
+      <div class="info-row"><span class="lbl">Maladies</span><span class="val">Aucune déclarée</span></div>
+      <div class="section-label">Variétés testées</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Nos Karma</span>
+        <span class="var-tag">Batist</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Pulsion</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Astéroïde</span>
+      </div>
+      <div class="section-label">Résultats</div>
+      <div class="info-row"><span class="lbl">Rdt moyen pur</span><span class="val">48 q/ha</span></div>
+      <div class="info-row"><span class="lbl">Rdt moyen asso</span><span class="val">34 q/ha (pois seul)</span></div>
+      <div class="note-box green">✓ Essai bien suivi — données exploitables</div>`
+  },
+
+  // ===== FERMES =====
+  {
+    id: "treogat", type: "ferme", statut: "exploitable", lat: 47.9195, lng: -4.3237,
+    nom: "René Gourlaouen", dep: "Tréogat (29)",
+    color: "#2E7D32", shape: "circle",
+    badge: "horsco",
+    html: `
+      <span class="pill pill-exploitable">Ferme — hors coopérative · Suivi Chambre CA29</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">René Gourlaouen</span></div>
+      <div class="info-row"><span class="lbl">Surface</span><span class="val">70 ha grandes cultures, 100% bio depuis 1996</span></div>
+      <div class="info-row"><span class="lbl">Système</span><span class="val">Grandes cultures sans élevage, pois casserie, lentilles, orge brassicole</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">Hors coopérative, vente directe Biocoop</span></div>
+      <div class="info-row"><span class="lbl">Débouché</span><span class="val">Alimentation humaine 100% (casserie), outil de tri à la ferme</span></div>
+      <div class="info-row"><span class="lbl">Conseiller</span><span class="val">Paul Landrain (Chambre CA29), suivi avec Sarah (stagiaire)</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Très précoce, côtier (3 km de la mer)</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture PURE, seul essai en pur du réseau agriculteurs</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">2 avril 2026</span></div>
+      <div class="info-row"><span class="lbl">Date de récolte</span><span class="val">14 juillet 2026</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Orge de printemps</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">90 gr/m², 1 AR de semoir par variété</span></div>
+      <div class="info-row"><span class="lbl">Herse étrille</span><span class="val">Pas de passage, problème de santé de l'agriculteur</span></div>
+      <div class="info-row"><span class="lbl">Récolte</span><span class="val">Sans perte, batteuse adaptée</span></div>
+      <div class="info-row"><span class="lbl">Aléas</span><span class="val">Dégâts de pigeons (Batist) et passage de sangliers</span></div>
+      <div class="info-row"><span class="lbl">Historique pois</span><span class="val">Aucun pois depuis 56 ans sur cette parcelle, risque Aphanomyces faible</span></div>
+      <div class="section-label">Variétés</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Nos Karma</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Batist</span>
+      </div>
+      <div class="section-label">Résultats</div>
+      <table class="result-table">
+        <tr><th>Variété</th><th>Rdt (q/ha)</th><th>Humidité</th><th>Obs.</th></tr>
+        <tr><td>Iconic</td><td>26,2</td><td>13,5%</td><td>Plus vigoureuse, plus couvrante</td></tr>
+        <tr><td>Cortex</td><td>24,0</td><td>—</td><td></td></tr>
+        <tr><td>Nos Karma</td><td>20,6</td><td>—</td><td></td></tr>
+        <tr><td>Batist</td><td>18,6</td><td>—</td><td>Dégâts pigeons — levée 42 pl/m² vs 70 Iconic</td></tr>
+        <tr><td>Pulsion</td><td>17,2</td><td>16,6%</td><td></td></tr>
+      </table>
+      <div class="note-box green">✓ Essai bien suivi — données fiables. Seule bande en culture pure du réseau.</div>`
+  },
+
+  {
+    id: "argentre", type: "ferme", statut: "exploitable", lat: 48.0568, lng: -1.1551,
+    nom: "Anthony Texier", dep: "Argentré-du-Plessis (35)",
+    color: "#2E7D32", shape: "circle",
+    badge: "UFAB",
+    html: `
+      <span class="pill pill-exploitable">Ferme — données à interpréter avec prudence · Suivi UFAB / CA35</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">Anthony Texier (EI)</span></div>
+      <div class="info-row"><span class="lbl">Surface</span><span class="val">37 ha cultures et prairies</span></div>
+      <div class="info-row"><span class="lbl">Système</span><span class="val">Polyculture-élevage laitier (150 VL) + poules pondeuses, AB depuis 2020</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">UFAB</span></div>
+      <div class="info-row"><span class="lbl">Débouché</span><span class="val">Alimentation animale, souhaite une marge sur le pois</span></div>
+      <div class="info-row"><span class="lbl">Conseiller</span><span class="val">Soazig Perche (CA35 / UFAB)</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Précoce, sol granitique</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture associée pois-orge</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">19 mars 2026 (semis précoce)</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Couvert avoine-féverole</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">90 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">75 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Herse étrille</span><span class="val">J+15, passage agressif, pertes de pieds</span></div>
+      <div class="info-row"><span class="lbl">Récolte</span><span class="val">Batteuse non adaptée aux bandes, reports entre bandes possibles</span></div>
+      <div class="info-row"><span class="lbl">Projet semence</span><span class="val">Récolte 2026 destinée à des semences de ferme, problème de bruche signalé</span></div>
+      <div class="section-label">Variétés</div>
+      <div class="var-list">
+        <span class="var-tag">Batist</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Nos Karma</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Iconic</span>
+      </div>
+      <div class="note-box">⚠ Rendements par variété à interpréter avec prudence — reports entre bandes lors de la récolte (batteuse non adaptée). Données de suivi intermédiaire disponibles (densité levée, pouvoir couvrant, hauteur).</div>`
+  },
+
+  {
+    id: "stgeorges", type: "ferme", statut: "exploitable", lat: 48.2736, lng: -1.2911,
+    nom: "Martin Pasquier", dep: "Saint-Georges-de-Chesné (35)",
+    color: "#2E7D32", shape: "circle",
+    badge: "UFAB",
+    html: `
+      <span class="pill pill-exploitable">Ferme — données à interpréter avec prudence · Suivi UFAB / CA35</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">Martin Pasquier</span></div>
+      <div class="info-row"><span class="lbl">Surface</span><span class="val">106 ha (60 ha cultivés, 46 en herbe)</span></div>
+      <div class="info-row"><span class="lbl">Système</span><span class="val">Polyculture-élevage laitier (40-50 VL), AB depuis 1996, alimentation troupeau en autonomie</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">UFAB</span></div>
+      <div class="info-row"><span class="lbl">Rotation</span><span class="val">Blé / colza / maïs / sarrasin / prairie 4-5 ans</span></div>
+      <div class="info-row"><span class="lbl">Historique</span><span class="val">Essais pois protéagineux depuis 3 ans avec Soazic, cultive pois fourrager en SF chaque année</span></div>
+      <div class="info-row"><span class="lbl">Conseiller</span><span class="val">Soazig Perche (CA35 / UFAB)</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Précoce</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture associée pois-orge</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">90 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">75 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Roulage</span><span class="val">Oui</span></div>
+      <div class="info-row"><span class="lbl">Herse étrille</span><span class="val">J+15, passage agressif, pertes de pieds</span></div>
+      <div class="info-row"><span class="lbl">Récolte</span><span class="val">⚠ Batteuse non adaptée aux bandes, reports entre bandes possibles</span></div>
+      <div class="section-label">Variétés</div>
+      <div class="var-list">
+        <span class="var-tag">Batist</span><span class="var-tag">Cortex</span>
+        <span class="var-tag">Nos Karma</span><span class="var-tag">Lunaris</span>
+        <span class="var-tag">Iconic</span>
+      </div>
+      <div class="note-box">⚠ Rendements par variété à interpréter avec prudence — reports entre bandes lors de la récolte. Agriculteur le plus expérimenté du réseau sur le pois.</div>`
+  },
+
+  {
+    id: "kerfourn", type: "ferme", statut: "partiel", lat: 48.0438, lng: -2.8335,
+    nom: "Simon Guiche", dep: "Kerfourn (56)",
+    color: "#D97706", shape: "circle",
+    badge: "Eureden",
+    html: `
+      <span class="pill pill-partiel">Ferme — récolté, sans suivi intermédiaire · Eureden</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">Simon Guiche</span></div>
+      <div class="info-row"><span class="lbl">Commune</span><span class="val">Kerfourn (56)</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">Eureden</span></div>
+      <div class="info-row"><span class="lbl">Conseiller</span><span class="val">Damien Ganne (Eureden), suivi insuffisant</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Tardive</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture associée pois-orge (6 variétés)</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">31 mars 2026</span></div>
+      <div class="info-row"><span class="lbl">Date de récolte</span><span class="val">17 juillet 2026</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Maïs, triticale, colza</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">80 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">120 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Suivi culture</span><span class="val">Aucun suivi intermédiaire, agriculteur peu disponible</span></div>
+      <div class="section-label">Variétés et rendements</div>
+      <table class="result-table">
+        <tr><th>Variété</th><th>Rdt (q/ha)</th><th>PS</th><th>Humidité</th></tr>
+        <tr><td>Iconic</td><td>18,8</td><td>80</td><td>14,0%</td></tr>
+        <tr><td>Batist</td><td>18,2</td><td>81</td><td>14,2%</td></tr>
+        <tr><td>Cortex</td><td>16,9</td><td>79</td><td>14,1%</td></tr>
+        <tr><td>Pulsion</td><td>15,1</td><td>78</td><td>14,6%</td></tr>
+        <tr><td>Astéroïde</td><td>14,9</td><td>78</td><td>14,3%</td></tr>
+        <tr><td>Karma</td><td>13,4</td><td>79</td><td>14,0%</td></tr>
+      </table>
+      <div class="note-box">⚠ Densités adaptées sans concertation (80/120 au lieu de 90/75). Aucun suivi intermédiaire. Rendements disponibles uniquement — données à interpréter avec prudence.</div>`
+  },
+
+  {
+    id: "plufur", type: "ferme", statut: "biensuivi", lat: 48.6069, lng: -3.5758,
+    nom: "Fabien Lebriquer", dep: "Plufur (22)",
+    color: "##D97706", shape: "circle",
+    badge: "Eureden",
+    html: `
+      <span class="pill pill-partiel">Ferme — essai suivi non récolté (sangliers) · Eureden</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">Fabien Lebriquer</span></div>
+      <div class="info-row"><span class="lbl">Commune</span><span class="val">Plufur (22)</span></div>
+      <div class="info-row"><span class="lbl">Profil</span><span class="val">Polyculture-élevage laitier, bio depuis 26 ans, agriculteur très expérimenté, bien équipé</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">Eureden</span></div>
+      <div class="info-row"><span class="lbl">Conseiller</span><span class="val">Frédéric Gazan (Eureden), suivi régulier assuré</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Tardive</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture associée pois-orge</span></div>
+      <div class="info-row"><span class="lbl">Date de semis</span><span class="val">20 mars 2026</span></div>
+      <div class="info-row"><span class="lbl">Précédent</span><span class="val">Maïs grain</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">80 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">120 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Suivi culture</span><span class="val">Bon suivi, essai en excellent état agronomique</span></div>
+      <div class="section-label">Variétés</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Batist</span>
+        <span class="var-tag">Pulsion</span><span class="var-tag">Astéroïde</span>
+        <span class="var-tag">Cortex</span><span class="var-tag">Karma</span>
+      </div>
+      <div class="note-box">Essai bien suivi tout au long de la campagne. Non récolté suite à des dégâts de sangliers dans les derniers jours avant la récolte. Observations intermédiaires disponibles. Frédéric Gazan : "la plus belle bande, je pense."</div>`
+  },
+
+  {
+    id: "tregomeur", type: "ferme", statut: "partiel", lat: 48.5661, lng: -2.8832,
+    nom: "Cyril Colin", dep: "Trégomeur (22)",
+    color: "#D97706", shape: "circle",
+    badge: "Eureden",
+    html: `
+      <span class="pill pill-partiel">Ferme — récolté, peu de suivi intermédiaire · Eureden</span>
+      <div class="section-label">Exploitant</div>
+      <div class="info-row"><span class="lbl">Nom</span><span class="val">Cyril Colin</span></div>
+      <div class="info-row"><span class="lbl">Commune</span><span class="val">Trégomeur (22)</span></div>
+      <div class="info-row"><span class="lbl">Coopérative</span><span class="val">Eureden</span></div>
+      <div class="info-row"><span class="lbl">Conseillère</span><span class="val">Myriam Piederière (Eureden), suivi arrêté en cours de campagne</span></div>
+      <div class="info-row"><span class="lbl">Zone climatique</span><span class="val">Précoce</span></div>
+      <div class="section-label">Essai</div>
+      <div class="info-row"><span class="lbl">Modalité</span><span class="val">Culture associée pois-orge (6 variétés)</span></div>
+      <div class="info-row"><span class="lbl">Densité pois</span><span class="val">80 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Densité orge</span><span class="val">120 gr/m²</span></div>
+      <div class="info-row"><span class="lbl">Pas de herse</span><span class="val">Aucun désherbage mécanique réalisé</span></div>
+      <div class="section-label">Variétés</div>
+      <div class="var-list">
+        <span class="var-tag">Iconic</span><span class="var-tag">Batist</span>
+        <span class="var-tag">Pulsion</span><span class="var-tag">Astéroïde</span>
+        <span class="var-tag">Cortex</span><span class="var-tag">Karma</span>
+      </div>
+      <div class="note-box">Essai fortement enherbé, peu de suivi en cours de culture. Récolte effectuée.</div>`
+  }
+];
+
+// ===== CARTE =====
+const map = L.map('map', { center: [48.1, -2.8], zoom: 8 });
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors', maxZoom: 16
+}).addTo(map);
+
+function makeIcon(color, shape) {
+  if (shape === 'square') {
+    return L.divIcon({
+      className: '',
+      html: `<svg width="18" height="18"><rect x="2" y="2" width="14" height="14" rx="2" fill="${color}" stroke="white" stroke-width="2.5"/></svg>`,
+      iconSize: [18, 18], iconAnchor: [9, 9]
+    });
+  }
+  return L.divIcon({
+    className: '',
+    html: `<svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="${color}" stroke="white" stroke-width="2.5"/></svg>`,
+    iconSize: [16, 16], iconAnchor: [8, 8]
+  });
+}
+
+const markers = {};
+sites.forEach(s => {
+  const m = L.marker([s.lat, s.lng], { icon: makeIcon(s.color, s.shape) }).addTo(map);
+  m.bindTooltip(`<b>${s.nom}</b><br>${s.dep}`, { permanent: false });
+  m.on('click', () => showDetail(s.id));
+  markers[s.id] = m;
+});
+
+// ===== LISTE =====
+const listEl = document.getElementById('site-list');
+const detailEl = document.getElementById('site-detail');
+const detailBody = document.getElementById('detail-body');
+const backBtn = document.getElementById('back-btn');
+
+function renderList() {
+  listEl.innerHTML = '';
+
+  const stations = sites.filter(s => s.type === 'station');
+  const horsco = sites.filter(s => s.badge === 'horsco');
+  const ufab = sites.filter(s => s.badge === 'UFAB');
+  const eureden = sites.filter(s => s.badge === 'Eureden');
+
+  listEl.innerHTML += `<div class="site-group-label">Stations expérimentales (3)</div>`;
+  stations.forEach(s => addCard(s));
+
+  listEl.innerHTML += `<div class="site-group-label">Fermes hors coopérative (1)</div>`;
+  horsco.forEach(s => addCard(s));
+
+  listEl.innerHTML += `<div class="site-group-label">Fermes réseau UFAB / CA35 (2)</div>`;
+  ufab.forEach(s => addCard(s));
+
+  listEl.innerHTML += `<div class="site-group-label">Fermes réseau Eureden (3)</div>`;
+  eureden.forEach(s => addCard(s));
+}
+
+function addCard(s) {
+  const statusLabel = {
+    exploitable: 'Implication forte',
+    partiel: 'Peu de suivi',
+    biensuivi: 'Bien suivi, non récolté',
+    perdu: 'Non récolté'
+  };
+  const statusColor = {
+    exploitable: '#2E7D32',
+    partiel: '#D97706',
+    perdu: '#DC2626',
+    biensuivi: '#D97706'
+  };
+  const st = s.statut || (s.type === 'station' ? 'station' : '');
+  const badgeHtml = st && st !== 'station'
+    ? `<span class="badge" style="background:${statusColor[st]}">${statusLabel[st]}</span>`
+    : '';
+  listEl.innerHTML += `
+    <div class="site-card" id="card-${s.id}" onclick="showDetail('${s.id}')">
+      <div class="site-dot" style="background:${s.color}"></div>
+      <div>
+        <h3>${s.nom}</h3>
+        <p>${s.dep}</p>
+        ${badgeHtml}
+      </div>
+    </div>`;
+}
+
+function showDetail(id) {
+  const s = sites.find(x => x.id === id);
+  if (!s) return;
+  document.querySelectorAll('.site-card').forEach(c => c.classList.remove('active'));
+  const card = document.getElementById('card-' + id);
+  if (card) card.classList.add('active');
+  map.flyTo([s.lat, s.lng], 11, { duration: 0.7 });
+  detailBody.innerHTML = `<h2>${s.nom}</h2><div class="loc">${s.dep}</div>${s.html}`;
+  listEl.style.display = 'none';
+  detailEl.classList.add('visible');
+}
+
+backBtn.addEventListener('click', () => {
+  listEl.style.display = 'block';
+  detailEl.classList.remove('visible');
+  document.querySelectorAll('.site-card').forEach(c => c.classList.remove('active'));
+  map.flyTo([48.1, -2.8], 8, { duration: 0.7 });
+});
+
+renderList();
+</script>
+</body>
+</html>
